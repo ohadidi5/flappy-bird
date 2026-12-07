@@ -168,13 +168,14 @@
 
   const WEATHER_KEY = "flappy_bird_weather_v1";
   const WEATHER_MODES = [
-    { id: "auto", icon: "🔄", label: "Auto (every 10 pts)" },
+    { id: "auto", icon: "🔄", label: "Auto (Day/Night Cycle)" },
     { id: "day", icon: "☀️", label: "Day" },
     { id: "sunset", icon: "🌅", label: "Sunset" },
     { id: "night", icon: "🌙", label: "Night" },
     { id: "rain", icon: "🌧️", label: "Rain" },
   ];
-  const AUTO_CYCLE = ["day", "sunset", "night", "rain"];
+  const AUTO_CYCLE = ["day", "sunset", "night", "sunrise"];
+  const CYCLE_POINTS_PER_PHASE = 4;
   let weatherMode = loadWeatherMode();
   const raindrops = Array.from({ length: 65 }, () => ({
     x: Math.random() * 1400,
@@ -202,7 +203,7 @@
 
   function getActiveWeather() {
     if (weatherMode !== "auto") return weatherMode;
-    return AUTO_CYCLE[Math.floor(score / 10) % AUTO_CYCLE.length];
+    return AUTO_CYCLE[Math.floor(score / CYCLE_POINTS_PER_PHASE) % AUTO_CYCLE.length];
   }
 
   function updateWeatherButton() {
@@ -555,6 +556,12 @@
       [0.82, "#f59e56"],
       [1, "#fde68a"],
     ]);
+    skyCanvases.sunrise = makeGradientSky([
+      [0, "#1e3a8a"],
+      [0.38, "#db2777"],
+      [0.72, "#fb923c"],
+      [1, "#fef08a"],
+    ]);
     skyCanvases.rain = makeGradientSky([
       [0, "#1e293b"],
       [0.65, "#475569"],
@@ -633,6 +640,8 @@
   // Game state
   let state = "READY"; // "READY" | "PLAYING" | "GAME_OVER"
   let score = 0;
+  let skyCycleScore = 0;
+  let skyAnimTime = 0;
   let bestScore = loadBestScore();
   let totalClicks = loadTotalClicks();
   let scoreHistory = loadHistory();
@@ -1456,6 +1465,7 @@
   function resetGame() {
     state = "READY";
     score = 0;
+    skyCycleScore = 0;
     paused = false;
     resumeCountdown = 0;
     runStartBest = bestScore;
@@ -2008,6 +2018,8 @@
     updateSparkles(dt);
     updateRain(dt);
     updateAmbient(dt);
+    skyAnimTime += dt;
+    skyCycleScore += (score - skyCycleScore) * Math.min(1, dt * 2.5);
 
     if (state === "PLAYING" && birdStyle.trail !== "none") {
       trailTimer += dt;
@@ -2163,10 +2175,84 @@
     }
   }
 
+  function drawTwinklingStars(targetCtx, w, h, alpha, timeSec) {
+    if (alpha <= 0.02) return;
+    targetCtx.save();
+    for (let i = 0; i < 42; i++) {
+      const sx = (((i * 197 + 43) % 997) / 997) * w;
+      const sy = (((i * 313 + 19) % 503) / 503) * (h * 0.78);
+      const twinkle = 0.45 + 0.55 * Math.sin(timeSec * 2.8 + i * 1.7);
+      const sr = i % 3 === 0 ? 2.1 : 1.3;
+      targetCtx.globalAlpha = alpha * twinkle;
+      targetCtx.fillStyle = i % 4 === 0 ? "#fef08a" : "#ffffff";
+      targetCtx.fillRect(sx, sy, sr, sr);
+    }
+    targetCtx.restore();
+  }
+
+  function drawSkyLayer(targetCtx, w, h, currentScore, timeSec) {
+    if (h <= 0 || w <= 0) return;
+    if (weatherMode !== "auto") {
+      const sky = skyCanvases[weatherMode] || skyCanvases.day;
+      targetCtx.drawImage(sky, 0, 0, w, h);
+      if (weatherMode === "night") {
+        drawTwinklingStars(targetCtx, w, h, 0.85, timeSec);
+      }
+      return;
+    }
+
+    const phaseFloat = Math.max(0, currentScore) / CYCLE_POINTS_PER_PHASE;
+    const len = AUTO_CYCLE.length;
+    const idx0 = Math.floor(phaseFloat) % len;
+    const idx1 = (idx0 + 1) % len;
+    const blend = phaseFloat - Math.floor(phaseFloat);
+
+    const sky0 = skyCanvases[AUTO_CYCLE[idx0]] || skyCanvases.day;
+    const sky1 = skyCanvases[AUTO_CYCLE[idx1]] || skyCanvases.day;
+
+    targetCtx.save();
+    targetCtx.drawImage(sky0, 0, 0, w, h);
+    if (blend > 0.001) {
+      targetCtx.globalAlpha = blend;
+      targetCtx.drawImage(sky1, 0, 0, w, h);
+    }
+    targetCtx.restore();
+
+    // Sun position across the 4-phase cycle (0=day high, 1=sunset horizon, 2=night hidden, 3=sunrise horizon)
+    const cycleAngle = ((phaseFloat % len) / len) * Math.PI * 2;
+    const sunElev = Math.cos(cycleAngle); // +1 at day, 0 at sunset/sunrise, -1 at night
+    if (sunElev > -0.15) {
+      const sunAlpha = Math.max(0, Math.min(1, (sunElev + 0.15) / 0.35));
+      const sunX = w * (0.5 + 0.32 * Math.sin(cycleAngle));
+      const sunY = h * (0.85 - 0.63 * Math.max(-0.1, sunElev));
+      const sunR = Math.max(18, Math.min(34, h * 0.065));
+      targetCtx.save();
+      targetCtx.globalAlpha = sunAlpha;
+      const glow = targetCtx.createRadialGradient(sunX, sunY, sunR * 0.25, sunX, sunY, sunR * 2.4);
+      glow.addColorStop(0, sunElev < 0.35 ? "rgba(253, 186, 116, 0.95)" : "rgba(254, 249, 195, 0.95)");
+      glow.addColorStop(0.5, sunElev < 0.35 ? "rgba(249, 115, 22, 0.35)" : "rgba(253, 224, 71, 0.28)");
+      glow.addColorStop(1, "rgba(253, 224, 71, 0)");
+      targetCtx.fillStyle = glow;
+      targetCtx.beginPath();
+      targetCtx.arc(sunX, sunY, sunR * 2.4, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.fillStyle = sunElev < 0.35 ? "#fdba74" : "#fef08a";
+      targetCtx.beginPath();
+      targetCtx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+    }
+
+    // Twinkling stars fade in as night approaches (idx 2 = night)
+    const nightWeight =
+      (AUTO_CYCLE[idx0] === "night" ? 1 - blend : 0) +
+      (AUTO_CYCLE[idx1] === "night" ? blend : 0);
+    drawTwinklingStars(targetCtx, w, h, nightWeight, timeSec);
+  }
+
   function drawSky() {
-    const active = getActiveWeather();
-    const sky = skyCanvases[active] || skyCanvases.day;
-    ctx.drawImage(sky, 0, 0, WIDTH, PLAYABLE_HEIGHT);
+    drawSkyLayer(ctx, WIDTH, PLAYABLE_HEIGHT, skyCycleScore, skyAnimTime);
   }
 
   function drawRain() {
@@ -3461,10 +3547,30 @@
       };
     };
 
+    // Collect & depth-sort pipes (far -> near) and compute replayScore first for dynamic sky
+    const pal = PIPE_PALETTES[birdStyle?.pipe] || PIPE_PALETTES.classic;
+    const baseStops = birdStyle?.pipe === "lava" ? ["#1c1917", "#44403c", "#292524", "#0c0a09"] : pal.stops;
+    const strokeCol = birdStyle?.pipe === "lava" ? "#dc2626" : pal.stroke;
+
+    let replayScore = 0;
+    const visiblePipes = [];
+    for (const p of data.pipes || []) {
+      if (replayTime < p.t) continue;
+      const origPipeX = p.x - PIPE_SPEED * (replayTime - p.t);
+      const z = origPipeX - origBirdX;
+      if (z < -PIPE_WIDTH * 0.5) {
+        replayScore += 1;
+        continue;
+      }
+      if (z <= 1100) {
+        visiblePipes.push({ z, top: p.top });
+      }
+    }
+    visiblePipes.sort((a, b) => b.z - a.z);
+
     // Sky up to horizon
     if (horizonY > 0) {
-      const activeSky = skyCanvases[getActiveWeather()] || skyCanvases.day;
-      replayCtx.drawImage(activeSky, 0, 0, rw, horizonY + 4);
+      drawSkyLayer(replayCtx, rw, horizonY + 4, replayScore, replayTime);
     }
 
     // 3D Ground plane with perspective grass bands rushing toward camera
@@ -3507,27 +3613,6 @@
       }
       replayCtx.restore();
     }
-
-    // Collect & depth-sort pipes (far -> near)
-    const pal = PIPE_PALETTES[birdStyle?.pipe] || PIPE_PALETTES.classic;
-    const baseStops = birdStyle?.pipe === "lava" ? ["#1c1917", "#44403c", "#292524", "#0c0a09"] : pal.stops;
-    const strokeCol = birdStyle?.pipe === "lava" ? "#dc2626" : pal.stroke;
-
-    let replayScore = 0;
-    const visiblePipes = [];
-    for (const p of data.pipes || []) {
-      if (replayTime < p.t) continue;
-      const origPipeX = p.x - PIPE_SPEED * (replayTime - p.t);
-      const z = origPipeX - origBirdX;
-      if (z < -PIPE_WIDTH * 0.5) {
-        replayScore += 1;
-        continue;
-      }
-      if (z <= 1100) {
-        visiblePipes.push({ z, top: p.top });
-      }
-    }
-    visiblePipes.sort((a, b) => b.z - a.z);
 
     const pipeWorldHalfW = 72;
     const pipeWorldDepth = 64;
@@ -3683,12 +3768,20 @@
       const scaleY = playableH / origPlayableH;
       const replayBirdX = Math.max(96, Math.min(220, rw * 0.22));
 
+      const pipeW = PIPE_WIDTH * scaleY;
+      for (const p of data.pipes || []) {
+        if (replayTime < p.t) continue;
+        const origPipeX = p.x - PIPE_SPEED * (replayTime - p.t);
+        const px = replayBirdX + (origPipeX - origBirdX) * scaleY;
+        if (px + pipeW / 2 < replayBirdX) {
+          replayScore += 1;
+        }
+      }
+
       // Sky
-      const activeSky = skyCanvases[getActiveWeather()] || skyCanvases.day;
-      replayCtx.drawImage(activeSky, 0, 0, rw, playableH);
+      drawSkyLayer(replayCtx, rw, playableH, replayScore, replayTime);
 
       // Pipes at replayTime
-      const pipeW = PIPE_WIDTH * scaleY;
       for (const p of data.pipes || []) {
         if (replayTime < p.t) continue;
         const origPipeX = p.x - PIPE_SPEED * (replayTime - p.t);
@@ -3696,10 +3789,6 @@
         const topH = p.top * scaleY;
         const gapH = PIPE_GAP * scaleY;
         const botY = topH + gapH;
-
-        if (px + pipeW / 2 < replayBirdX) {
-          replayScore += 1;
-        }
 
         if (px + pipeW > -20 && px < rw + 20) {
           if (topH > 0) {
