@@ -19,6 +19,7 @@
   const replaySourceBtns = document.querySelectorAll("[data-replay-source]");
   const ghostToggleBtn = document.getElementById("ghostToggle");
   const practiceToggleBtn = document.getElementById("practiceToggle");
+  const chaosToggleBtn = document.getElementById("chaosToggle");
   const seasonToggleBtn = document.getElementById("seasonToggle");
   const weatherToggleBtn = document.getElementById("weatherToggle");
   const shopBtn = document.getElementById("shopBtn");
@@ -120,6 +121,20 @@
   } catch {}
   let practiceInvulnTimer = 0;
 
+  const CHAOS_KEY = "flappy_bird_chaos_v1";
+  let chaosMode = false;
+  try {
+    chaosMode = localStorage.getItem(CHAOS_KEY) === "true";
+  } catch {}
+  let runUsedChaos = chaosMode;
+  const windStreaks = Array.from({ length: 24 }, () => ({
+    x: Math.random() * 1400,
+    y: 24 + Math.random() * 520,
+    len: 36 + Math.random() * 54,
+    speed: 480 + Math.random() * 240,
+    alpha: 0.2 + Math.random() * 0.25,
+  }));
+
   const MUSIC_KEY = "flappy_bird_music_v1";
   let musicEnabled = false;
   try {
@@ -158,6 +173,14 @@
     practiceToggleBtn.style.opacity = practiceMode ? "1" : "0.5";
     practiceToggleBtn.style.borderColor = practiceMode ? "#4ade80" : "rgba(255,255,255,0.45)";
     practiceToggleBtn.title = practiceMode ? "Practice Mode: ON (No Game Over)" : "Practice Mode: OFF";
+  }
+
+  function updateChaosButton() {
+    chaosToggleBtn.style.opacity = chaosMode ? "1" : "0.5";
+    chaosToggleBtn.style.borderColor = chaosMode ? "#f97316" : "rgba(255,255,255,0.45)";
+    chaosToggleBtn.title = chaosMode
+      ? "Storm Mode: ON (Moving Pipes + Wind + 1.2x Speed • NO STATS)"
+      : "Storm Mode: OFF (Moving Pipes + Wind + 1.2x Speed • NO STATS)";
   }
 
   function updateMusicButton() {
@@ -1471,6 +1494,7 @@
     resumeCountdown = 0;
     runStartBest = bestScore;
     runUsedCustomGravity = gravityMult !== 1;
+    runUsedChaos = chaosMode;
     newBestAnnounced = false;
     newBestBannerTimer = 0;
     birdSmileTimer = 0;
@@ -1526,7 +1550,12 @@
     pipes.push({
       x: xPos,
       topHeight,
+      baseTopHeight: topHeight,
+      gap: activePipeGap,
       bottomY: topHeight + activePipeGap,
+      movePhase: Math.random() * Math.PI * 2,
+      moveSpeed: 1.7 + Math.random() * 0.9,
+      moveAmp: 32 + Math.random() * 22,
       passed: false,
     });
 
@@ -1561,6 +1590,7 @@
       state = "PLAYING";
       runStartBest = bestScore;
       runUsedCustomGravity = gravityMult !== 1;
+    runUsedChaos = chaosMode;
       newBestAnnounced = false;
       newBestBannerTimer = 0;
       currentRunSamples = [{ t: 0, y: Math.round(bird.y), r: 0 }];
@@ -1569,14 +1599,17 @@
       ghostCursor = 0;
       spawnInitialPipes();
       bird.vy = FLAP_VELOCITY;
-      if (!runUsedCustomGravity) {
+      if (!runUsedCustomGravity && !runUsedChaos && !chaosMode && gravityMult === 1) {
         totalClicks += 1;
         saveTotalClicks(totalClicks);
       }
       playTone("flap");
     } else if (state === "PLAYING") {
       bird.vy = FLAP_VELOCITY;
-      if (!runUsedCustomGravity && gravityMult === 1) {
+      if (chaosMode) {
+        bird.x = Math.min(BIRD_X + 20, bird.x + 14);
+      }
+      if (!runUsedCustomGravity && !runUsedChaos && !chaosMode && gravityMult === 1) {
         totalClicks += 1;
         saveTotalClicks(totalClicks);
       }
@@ -1604,7 +1637,7 @@
     gameOverLockTimer = 0.4;
     playTone("hit");
 
-    const isUnranked = runUsedCustomGravity || gravityMult !== 1;
+    const isUnranked = runUsedCustomGravity || gravityMult !== 1 || runUsedChaos || chaosMode;
     if (isUnranked) {
       return;
     }
@@ -2040,19 +2073,30 @@
       gameOverLockTimer = Math.max(0, gameOverLockTimer - dt);
     }
 
+    const simDt = chaosMode ? dt * 1.2 : dt;
+    if (chaosMode) {
+      for (const w of windStreaks) {
+        w.x -= w.speed * 1.2 * dt;
+        if (w.x + w.len < 0) {
+          w.x = WIDTH + 20 + Math.random() * 140;
+          w.y = 24 + Math.random() * Math.max(120, PLAYABLE_HEIGHT - 48);
+        }
+      }
+    }
+
     if (state === "READY") {
-      groundOffset = (groundOffset + PIPE_SPEED * dt) % 24;
-      cloudOffset = (cloudOffset + 16 * dt) % (WIDTH + 140);
-      cityOffset = (cityOffset + 32 * dt) % 160;
-      bird.wingPhase += dt * 10;
+      groundOffset = (groundOffset + PIPE_SPEED * simDt) % 24;
+      cloudOffset = (cloudOffset + 16 * simDt) % (WIDTH + 140);
+      cityOffset = (cityOffset + 32 * simDt) % 160;
+      bird.wingPhase += simDt * 10;
       bird.y = PLAYABLE_HEIGHT * 0.46 + Math.sin(performance.now() * 0.005) * 8;
       bird.rotation = 0;
       return;
     }
 
     if (state === "PLAYING") {
-      runTime += dt;
-      ghostSampleTimer += dt;
+      runTime += simDt;
+      ghostSampleTimer += simDt;
       if (ghostSampleTimer >= 0.033) {
         ghostSampleTimer -= 0.033;
         currentRunSamples.push({
@@ -2062,23 +2106,31 @@
         });
       }
 
-      groundOffset = (groundOffset + PIPE_SPEED * dt) % 24;
-      cloudOffset = (cloudOffset + 18 * dt) % (WIDTH + 140);
-      cityOffset = (cityOffset + 36 * dt) % 160;
-      bird.wingPhase += dt * 14;
+      groundOffset = (groundOffset + PIPE_SPEED * simDt) % 24;
+      cloudOffset = (cloudOffset + 18 * simDt) % (WIDTH + 140);
+      cityOffset = (cityOffset + 36 * simDt) % 160;
+      bird.wingPhase += simDt * 14;
+
+      // Headwind pushing the bird backward in Storm Mode
+      if (chaosMode) {
+        const minBirdX = Math.max(38, BIRD_X - 88);
+        bird.x = Math.max(minBirdX, bird.x - 36 * simDt);
+      } else if (bird.x !== BIRD_X) {
+        bird.x += (BIRD_X - bird.x) * Math.min(1, dt * 8);
+      }
 
       // Bird physics (scaled by selected gravity multiplier)
       const activeGravity = GRAVITY * gravityMult;
       const activeMaxFall = MAX_FALL_SPEED * Math.max(0.25, gravityMult);
-      bird.vy = Math.min(activeMaxFall, bird.vy + activeGravity * dt);
-      bird.y += bird.vy * dt;
+      bird.vy = Math.min(activeMaxFall, bird.vy + activeGravity * simDt);
+      bird.y += bird.vy * simDt;
 
       // Smooth tilt based on vertical velocity
       const targetRot =
         bird.vy < 0
           ? -0.45
           : Math.min(Math.PI / 2, ((bird.vy - 80) / activeMaxFall) * (Math.PI / 2));
-      bird.rotation += (targetRot - bird.rotation) * Math.min(1, dt * 10);
+      bird.rotation += (targetRot - bird.rotation) * Math.min(1, simDt * 10);
 
       // Ceiling clamp
       if (bird.y - BIRD_RADIUS < 0) {
@@ -2094,7 +2146,7 @@
       }
 
       // Spawn & move pipes
-      spawnTimer += dt;
+      spawnTimer += simDt;
       if (spawnTimer >= PIPE_SPAWN_INTERVAL) {
         spawnTimer -= PIPE_SPAWN_INTERVAL;
         spawnPipe();
@@ -2103,7 +2155,18 @@
       birdPanic = false;
       for (let i = pipes.length - 1; i >= 0; i--) {
         const pipe = pipes[i];
-        pipe.x -= PIPE_SPEED * dt;
+        pipe.x -= PIPE_SPEED * simDt;
+
+        if (chaosMode) {
+          pipe.movePhase += simDt * pipe.moveSpeed;
+          const minPipeTop = 48;
+          const maxPipeTop = Math.max(minPipeTop, PLAYABLE_HEIGHT - pipe.gap - 48);
+          pipe.topHeight = Math.max(
+            minPipeTop,
+            Math.min(maxPipeTop, pipe.baseTopHeight + Math.sin(pipe.movePhase) * pipe.moveAmp)
+          );
+          pipe.bottomY = pipe.topHeight + pipe.gap;
+        }
 
         // Check if bird is close to a pipe edge -> panic expression
         if (pipe.x - bird.x < 95 && pipe.x + PIPE_WIDTH > bird.x - 10) {
@@ -2120,7 +2183,7 @@
           spawnSparkles(bird.x + 8, bird.y);
           playTone("score");
 
-          if (!runUsedCustomGravity && gravityMult === 1 && runStartBest > 0 && score > runStartBest && !newBestAnnounced) {
+          if (!runUsedCustomGravity && !runUsedChaos && !chaosMode && gravityMult === 1 && runStartBest > 0 && score > runStartBest && !newBestAnnounced) {
             newBestAnnounced = true;
             newBestBannerTimer = 1.6;
             spawnSparkles(bird.x + 12, bird.y - 12);
@@ -2778,7 +2841,13 @@
     if (state === "PLAYING") {
       drawLiveScore();
 
-      if (runUsedCustomGravity || gravityMult !== 1) {
+      if (runUsedChaos || chaosMode) {
+        const label =
+          runUsedCustomGravity || gravityMult !== 1
+            ? `STORM 1.2x + GRAVITY ${gravityMult}x • NO STATS`
+            : "STORM 1.2x • NO STATS";
+        drawOutlinedText(label, WIDTH / 2, 74, "800 12px system-ui, sans-serif", "#fb923c");
+      } else if (runUsedCustomGravity || gravityMult !== 1) {
         drawOutlinedText(`GRAVITY ${gravityMult}x • NO STATS`, WIDTH / 2, 74, "800 12px system-ui, sans-serif", "#fbbf24");
       } else if (practiceMode) {
         drawOutlinedText("PRACTICE MODE", WIDTH / 2, 74, "800 12px system-ui, sans-serif", "#4ade80");
@@ -2946,6 +3015,19 @@
     drawBird();
     drawSparkles();
     drawRain();
+    if (chaosMode) {
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      for (const w of windStreaks) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${w.alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(w.x, w.y);
+        ctx.lineTo(w.x + w.len, w.y + 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     drawSeasonParticles();
     drawUI();
 
@@ -4254,6 +4336,18 @@
     updatePracticeButton();
   });
 
+  chaosToggleBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    chaosMode = !chaosMode;
+    if (chaosMode) {
+      runUsedChaos = true;
+    }
+    try {
+      localStorage.setItem(CHAOS_KEY, String(chaosMode));
+    } catch {}
+    updateChaosButton();
+  });
+
   seasonToggleBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     const idx = SEASONS.findIndex((s) => s.id === seasonMode);
@@ -4290,6 +4384,7 @@
     updateGravityButton();
   updateGhostButton();
   updatePracticeButton();
+  updateChaosButton();
   updateSeasonButton();
   updateMusicButton();
   updateWeatherButton();
@@ -4319,6 +4414,7 @@
   updateGravityButton();
   updateGhostButton();
   updatePracticeButton();
+  updateChaosButton();
   updateSeasonButton();
   updateMusicButton();
   updateWeatherButton();
