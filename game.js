@@ -20,6 +20,14 @@
   const ghostToggleBtn = document.getElementById("ghostToggle");
   const practiceToggleBtn = document.getElementById("practiceToggle");
   const chaosToggleBtn = document.getElementById("chaosToggle");
+  const chaosModal = document.getElementById("chaosModal");
+  const closeChaosBtn = document.getElementById("closeChaosBtn");
+  const chaosMovingPipesBtn = document.getElementById("chaosMovingPipesBtn");
+  const chaosWindBtn = document.getElementById("chaosWindBtn");
+  const chaosSpeedBtns = document.querySelectorAll("[data-chaos-speed]");
+  const chaosGapBtns = document.querySelectorAll("[data-chaos-gap]");
+  const chaosPresetStormBtn = document.getElementById("chaosPresetStormBtn");
+  const chaosResetBtn = document.getElementById("chaosResetBtn");
   const seasonToggleBtn = document.getElementById("seasonToggle");
   const weatherToggleBtn = document.getElementById("weatherToggle");
   const shopBtn = document.getElementById("shopBtn");
@@ -121,12 +129,34 @@
   } catch {}
   let practiceInvulnTimer = 0;
 
-  const CHAOS_KEY = "flappy_bird_chaos_v1";
-  let chaosMode = false;
-  try {
-    chaosMode = localStorage.getItem(CHAOS_KEY) === "true";
-  } catch {}
+  const CHAOS_KEY = "flappy_bird_chaos_cfg_v1";
+  const DEFAULT_CHAOS_CFG = { movingPipes: false, headwind: false, speed: 1, gap: 1 };
+  let chaosConfig = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CHAOS_KEY) || "null");
+      if (parsed && typeof parsed === "object") {
+        return {
+          movingPipes: Boolean(parsed.movingPipes),
+          headwind: Boolean(parsed.headwind),
+          speed: [0.8, 1, 1.2, 1.5, 2].includes(Number(parsed.speed)) ? Number(parsed.speed) : 1,
+          gap: [0.8, 1, 1.25].includes(Number(parsed.gap)) ? Number(parsed.gap) : 1,
+        };
+      }
+    } catch {}
+    return { ...DEFAULT_CHAOS_CFG };
+  })();
+  const isChaosActive = () =>
+    chaosConfig.movingPipes || chaosConfig.headwind || chaosConfig.speed !== 1 || chaosConfig.gap !== 1;
+  let chaosMode = isChaosActive();
+  let chaosModalOpen = false;
   let runUsedChaos = chaosMode;
+  const saveChaosConfig = () => {
+    chaosMode = isChaosActive();
+    if (chaosMode) runUsedChaos = true;
+    try {
+      localStorage.setItem(CHAOS_KEY, JSON.stringify(chaosConfig));
+    } catch {}
+  };
   const windStreaks = Array.from({ length: 24 }, () => ({
     x: Math.random() * 1400,
     y: 24 + Math.random() * 520,
@@ -176,11 +206,25 @@
   }
 
   function updateChaosButton() {
+    chaosMode = isChaosActive();
     chaosToggleBtn.style.opacity = chaosMode ? "1" : "0.5";
     chaosToggleBtn.style.borderColor = chaosMode ? "#f97316" : "rgba(255,255,255,0.45)";
     chaosToggleBtn.title = chaosMode
-      ? "Storm Mode: ON (Moving Pipes + Wind + 1.2x Speed • NO STATS)"
-      : "Storm Mode: OFF (Moving Pipes + Wind + 1.2x Speed • NO STATS)";
+      ? "Custom Mode: ON (Click to Customize • NO STATS)"
+      : "Custom Mode: OFF (Click to Customize • NO STATS)";
+  }
+
+  function renderChaosModal() {
+    chaosMovingPipesBtn.textContent = `🧱 Moving Pipes: ${chaosConfig.movingPipes ? "ON" : "OFF"}`;
+    chaosMovingPipesBtn.classList.toggle("active", chaosConfig.movingPipes);
+    chaosWindBtn.textContent = `💨 Headwind: ${chaosConfig.headwind ? "ON" : "OFF"}`;
+    chaosWindBtn.classList.toggle("active", chaosConfig.headwind);
+    chaosSpeedBtns.forEach((b) => {
+      b.classList.toggle("active", parseFloat(b.dataset.chaosSpeed) === chaosConfig.speed);
+    });
+    chaosGapBtns.forEach((b) => {
+      b.classList.toggle("active", parseFloat(b.dataset.chaosGap) === chaosConfig.gap);
+    });
   }
 
   function updateMusicButton() {
@@ -1523,12 +1567,13 @@
   const MAX_DOWN_DELTA = 260;
 
   function spawnPipe(xPos = WIDTH + 12) {
-    const activePipeGap =
+    const basePipeGap =
       gravityMult === 0.1
         ? Math.round(PIPE_GAP * 2.2)
         : gravityMult < 1
           ? Math.round(PIPE_GAP * 1.5)
           : PIPE_GAP;
+    const activePipeGap = Math.round(basePipeGap * chaosConfig.gap);
     const minTop = 64;
     const maxTop = Math.max(minTop, PLAYABLE_HEIGHT - activePipeGap - 64);
 
@@ -1606,7 +1651,7 @@
       playTone("flap");
     } else if (state === "PLAYING") {
       bird.vy = FLAP_VELOCITY;
-      if (chaosMode) {
+      if (chaosConfig.headwind) {
         bird.x = Math.min(BIRD_X + 20, bird.x + 14);
       }
       if (!runUsedCustomGravity && !runUsedChaos && !chaosMode && gravityMult === 1) {
@@ -2073,10 +2118,10 @@
       gameOverLockTimer = Math.max(0, gameOverLockTimer - dt);
     }
 
-    const simDt = chaosMode ? dt * 1.2 : dt;
-    if (chaosMode) {
+    const simDt = dt * chaosConfig.speed;
+    if (chaosConfig.headwind) {
       for (const w of windStreaks) {
-        w.x -= w.speed * 1.2 * dt;
+        w.x -= w.speed * chaosConfig.speed * dt;
         if (w.x + w.len < 0) {
           w.x = WIDTH + 20 + Math.random() * 140;
           w.y = 24 + Math.random() * Math.max(120, PLAYABLE_HEIGHT - 48);
@@ -2111,8 +2156,8 @@
       cityOffset = (cityOffset + 36 * simDt) % 160;
       bird.wingPhase += simDt * 14;
 
-      // Headwind pushing the bird backward in Storm Mode
-      if (chaosMode) {
+      // Headwind pushing the bird backward in Custom Mode
+      if (chaosConfig.headwind) {
         const minBirdX = Math.max(38, BIRD_X - 88);
         bird.x = Math.max(minBirdX, bird.x - 36 * simDt);
       } else if (bird.x !== BIRD_X) {
@@ -2157,7 +2202,7 @@
         const pipe = pipes[i];
         pipe.x -= PIPE_SPEED * simDt;
 
-        if (chaosMode) {
+        if (chaosConfig.movingPipes) {
           pipe.movePhase += simDt * pipe.moveSpeed;
           const minPipeTop = 48;
           const maxPipeTop = Math.max(minPipeTop, PLAYABLE_HEIGHT - pipe.gap - 48);
@@ -2842,10 +2887,13 @@
       drawLiveScore();
 
       if (runUsedChaos || chaosMode) {
-        const label =
-          runUsedCustomGravity || gravityMult !== 1
-            ? `STORM 1.2x + GRAVITY ${gravityMult}x • NO STATS`
-            : "STORM 1.2x • NO STATS";
+        const parts = [];
+        if (chaosConfig.movingPipes) parts.push("MOVING");
+        if (chaosConfig.headwind) parts.push("WIND");
+        if (chaosConfig.speed !== 1) parts.push(`${chaosConfig.speed}x`);
+        if (chaosConfig.gap !== 1) parts.push(`GAP ${chaosConfig.gap}x`);
+        if (runUsedCustomGravity || gravityMult !== 1) parts.push(`GRAV ${gravityMult}x`);
+        const label = `${parts.length ? parts.join(" + ") : "CUSTOM"} • NO STATS`;
         drawOutlinedText(label, WIDTH / 2, 74, "800 12px system-ui, sans-serif", "#fb923c");
       } else if (runUsedCustomGravity || gravityMult !== 1) {
         drawOutlinedText(`GRAVITY ${gravityMult}x • NO STATS`, WIDTH / 2, 74, "800 12px system-ui, sans-serif", "#fbbf24");
@@ -3015,7 +3063,7 @@
     drawBird();
     drawSparkles();
     drawRain();
-    if (chaosMode) {
+    if (chaosConfig.headwind) {
       ctx.save();
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
@@ -3940,6 +3988,7 @@
     if (chartOpen) closeChartModal();
     if (soundModalOpen) closeSoundModal();
     if (replayOpen) closeReplayModal();
+    if (chaosModalOpen) closeChaosModal();
     shopOpen = true;
     renderShopOptions();
     shopModal.hidden = false;
@@ -3948,6 +3997,21 @@
   function closeShopModal() {
     shopOpen = false;
     shopModal.hidden = true;
+  }
+
+  function openChaosModal() {
+    if (chartOpen) closeChartModal();
+    if (soundModalOpen) closeSoundModal();
+    if (replayOpen) closeReplayModal();
+    if (shopOpen) closeShopModal();
+    chaosModalOpen = true;
+    renderChaosModal();
+    chaosModal.hidden = false;
+  }
+
+  function closeChaosModal() {
+    chaosModalOpen = false;
+    chaosModal.hidden = true;
   }
 
   // Input handlers
@@ -3969,8 +4033,12 @@
         closeReplayModal();
         return;
       }
+      if (chaosModalOpen) {
+        closeChaosModal();
+        return;
+      }
     }
-    if (chartOpen || soundModalOpen || shopOpen || replayOpen) return;
+    if (chartOpen || soundModalOpen || shopOpen || replayOpen || chaosModalOpen) return;
 
     if (e.code === "KeyQ") {
       e.preventDefault();
@@ -3991,7 +4059,7 @@
 
   canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (!chartOpen && !soundModalOpen && !shopOpen && !replayOpen) flap();
+    if (!chartOpen && !soundModalOpen && !shopOpen && !replayOpen && !chaosModalOpen) flap();
   });
 
   replayBtn.addEventListener("click", (e) => {
@@ -4338,13 +4406,73 @@
 
   chaosToggleBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    chaosMode = !chaosMode;
-    if (chaosMode) {
-      runUsedChaos = true;
+    if (chaosModalOpen) {
+      closeChaosModal();
+    } else {
+      openChaosModal();
     }
-    try {
-      localStorage.setItem(CHAOS_KEY, String(chaosMode));
-    } catch {}
+  });
+
+  closeChaosBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeChaosModal();
+  });
+
+  chaosModal.addEventListener("click", (e) => {
+    if (e.target === chaosModal) {
+      closeChaosModal();
+    }
+  });
+
+  chaosMovingPipesBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    chaosConfig.movingPipes = !chaosConfig.movingPipes;
+    saveChaosConfig();
+    renderChaosModal();
+    updateChaosButton();
+  });
+
+  chaosWindBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    chaosConfig.headwind = !chaosConfig.headwind;
+    saveChaosConfig();
+    renderChaosModal();
+    updateChaosButton();
+  });
+
+  chaosSpeedBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      chaosConfig.speed = parseFloat(btn.dataset.chaosSpeed) || 1;
+      saveChaosConfig();
+      renderChaosModal();
+      updateChaosButton();
+    });
+  });
+
+  chaosGapBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      chaosConfig.gap = parseFloat(btn.dataset.chaosGap) || 1;
+      saveChaosConfig();
+      renderChaosModal();
+      updateChaosButton();
+    });
+  });
+
+  chaosPresetStormBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    chaosConfig = { movingPipes: true, headwind: true, speed: 1.2, gap: 1 };
+    saveChaosConfig();
+    renderChaosModal();
+    updateChaosButton();
+  });
+
+  chaosResetBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    chaosConfig = { ...DEFAULT_CHAOS_CFG };
+    saveChaosConfig();
+    renderChaosModal();
     updateChaosButton();
   });
 
