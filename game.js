@@ -175,7 +175,7 @@
     { id: "rain", icon: "🌧️", label: "Rain" },
   ];
   const AUTO_CYCLE = ["day", "sunset", "night", "sunrise"];
-  const CYCLE_POINTS_PER_PHASE = 4;
+  const CYCLE_POINTS_PER_PHASE = 5;
   let weatherMode = loadWeatherMode();
   const raindrops = Array.from({ length: 65 }, () => ({
     x: Math.random() * 1400,
