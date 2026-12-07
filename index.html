@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Bird</title>
+  <link rel="stylesheet" href="style.css?v=6" />
+</head>
+<body>
+  <main class="game-shell">
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="400" height="600" aria-label="Flappy Bird Game"></canvas>
+      <div class="top-actions">
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Q)">
+          ⏸️
+        </button>
+        <button id="fpsToggle" class="icon-btn fps-btn" type="button" aria-label="Change target FPS" title="Switch FPS (30 / 60 / 90)">
+          60 FPS
+        </button>
+        <button id="gravityToggle" class="icon-btn fps-btn" type="button" aria-label="Change gravity" title="Gravity (1x = Original)">
+          ⚖️ 1x
+        </button>
+        <button id="replayBtn" class="icon-btn" type="button" aria-label="Watch best run replay" title="Watch Best Run Replay">
+          🎬
+        </button>
+        <button id="ghostToggle" class="icon-btn" type="button" aria-label="Toggle Ghost Mode" title="Ghost Mode (Best Run)">
+          👻
+        </button>
+        <button id="practiceToggle" class="icon-btn" type="button" aria-label="Toggle Practice Mode" title="Practice Mode (No Game Over)">
+          🎯
+        </button>
+        <button id="seasonToggle" class="icon-btn" type="button" aria-label="Change Season" title="Season (Off / Spring / Summer / Autumn / Winter)">
+          🌿
+        </button>
+        <button id="weatherToggle" class="icon-btn" type="button" aria-label="Change weather and sky" title="Sky / Weather (Auto / Day / Sunset / Night / Rain)">
+          🔄
+        </button>
+        <button id="shopBtn" class="icon-btn" type="button" aria-label="Bird shop and customizer" title="Bird Shop">
+          🛍️
+        </button>
+        <button id="chartBtn" class="icon-btn" type="button" aria-label="Progress stock chart" title="Progress chart">
+          📈
+        </button>
+        <button id="soundPackBtn" class="icon-btn" type="button" aria-label="Sound packs" title="Sound packs">
+          🎵
+        </button>
+        <button id="scoreMuteToggle" class="icon-btn" type="button" aria-label="Mute pipe pass sound" title="Mute pipe pass sound">
+          🔔
+        </button>
+        <button id="musicToggle" class="icon-btn" type="button" aria-label="Toggle background music" title="Background Chiptune Music">
+          🎼
+        </button>
+        <button id="soundToggle" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
+          🔊
+        </button>
+      </div>
+
+      <div id="replayModal" class="chart-modal" hidden role="dialog" aria-modal="true" aria-labelledby="replayModalTitle">
+        <div class="chart-card replay-card">
+          <div class="chart-header">
+            <div>
+              <div class="ticker-row">
+                <span id="replayModalTitle" class="ticker-symbol">BEST REPLAY</span>
+                <span id="replayScoreBadge" class="ticker-sub">Score: 0</span>
+              </div>
+            </div>
+            <div class="header-actions">
+              <button id="replay3DBtn" class="range-btn" type="button" aria-pressed="false" title="Toggle 3D View">3D</button>
+              <button id="replayFPBtn" class="range-btn" type="button" aria-pressed="false" title="First-Person View">👁️ 1P</button>
+              <button class="range-btn active" type="button" data-replay-source="best">🏆 Best</button>
+              <button class="range-btn" type="button" data-replay-source="last">🕒 Last</button>
+              <button id="closeReplayBtn" class="close-btn" type="button" aria-label="Close replay">✕</button>
+            </div>
+          </div>
+
+          <div class="stock-canvas-wrap replay-canvas-wrap">
+            <canvas id="replayCanvas" width="460" height="320"></canvas>
+            <div id="replayEmpty" class="chart-empty" hidden>
+              Play a game and set a best score to watch your replay!
+            </div>
+          </div>
+
+          <div class="replay-controls">
+            <div class="replay-play-group">
+              <button id="replayPlayPauseBtn" class="chip-btn active" type="button">⏸️ Pause</button>
+              <button id="replayRestartBtn" class="chip-btn" type="button">↺ Restart</button>
+            </div>
+            <div class="replay-speed-group" role="group" aria-label="Playback speed">
+              <button class="range-btn" type="button" data-replay-speed="0.5">0.5x</button>
+              <button class="range-btn active" type="button" data-replay-speed="1">1x</button>
+              <button class="range-btn" type="button" data-replay-speed="2">2x</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="shopModal" class="chart-modal" hidden role="dialog" aria-modal="true" aria-labelledby="shopModalTitle">
+        <div class="chart-card shop-card">
+          <div class="chart-header">
+            <div>
+              <div class="ticker-row">
+                <span id="shopModalTitle" class="ticker-symbol">BIRD SHOP</span>
+                <span class="ticker-sub">Customize Your Bird</span>
+              </div>
+            </div>
+            <button id="closeShopBtn" class="close-btn" type="button" aria-label="Close bird shop">✕</button>
+          </div>
+
+          <div class="shop-preview-wrap">
+            <canvas id="birdPreviewCanvas" width="240" height="106"></canvas>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">BODY COLOR</div>
+            <div id="bodyColorGrid" class="swatch-grid"></div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">WING COLOR</div>
+            <div id="wingColorGrid" class="swatch-grid"></div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">BEAK COLOR</div>
+            <div id="beakColorGrid" class="swatch-grid"></div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">HAT / ACCESSORY</div>
+            <div id="hatGrid" class="chip-grid"></div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">TRAIL EFFECT</div>
+            <div id="trailGrid" class="chip-grid"></div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">PIPE STYLE</div>
+            <div id="pipeStyleGrid" class="chip-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="soundModal" class="chart-modal" hidden role="dialog" aria-modal="true" aria-labelledby="soundModalTitle">
+        <div class="chart-card sound-card">
+          <div class="chart-header">
+            <div>
+              <div class="ticker-row">
+                <span id="soundModalTitle" class="ticker-symbol">SOUNDS</span>
+                <span class="ticker-sub">Assign Any Sound</span>
+              </div>
+            </div>
+            <button id="closeSoundBtn" class="close-btn" type="button" aria-label="Close sound packs">✕</button>
+          </div>
+          <div id="soundTargetBar" class="sound-target-bar" role="group" aria-label="Assign sound to">
+            <button class="sound-target-btn active" type="button" data-sound-target="flap">👆 Every Click</button>
+            <button class="sound-target-btn" type="button" data-sound-target="score">🚧 Pipe Pass</button>
+          </div>
+          <div id="soundCurrentInfo" class="sound-current-info"></div>
+          <div id="soundPackGrid" class="sound-pack-grid"></div>
+        </div>
+      </div>
+
+      <div id="chartModal" class="chart-modal" hidden role="dialog" aria-modal="true" aria-labelledby="chartTitle">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="ticker-row">
+                <span id="chartTitle" class="ticker-symbol">FLAP</span>
+                <span class="ticker-sub">Score Index</span>
+              </div>
+              <div class="price-row">
+                <span id="latestScoreVal" class="latest-price">0</span>
+                <span id="scoreDeltaVal" class="price-delta neutral">0 (0%)</span>
+              </div>
+            </div>
+            <div class="header-actions">
+              <button id="zoomAllBtn" class="zoom-btn" type="button" aria-pressed="false" title="Show full graph on full screen">
+                ALL
+              </button>
+              <button id="closeChartBtn" class="close-btn" type="button" aria-label="Close chart">✕</button>
+            </div>
+          </div>
+
+          <div class="stats-strip">
+            <div class="stat-box">
+              <span class="stat-label">GAMES</span>
+              <span id="statGames" class="stat-val">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">BEST</span>
+              <span id="statBest" class="stat-val">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">AVG</span>
+              <span id="statAvg" class="stat-val">0.0</span>
+            </div>
+            <div class="stat-box">
+              <span id="statImproveLabel" class="stat-label">20</span>
+              <span id="statImprove" class="stat-val neutral">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">CLICKS</span>
+              <span id="statClicks" class="stat-val">0</span>
+            </div>
+          </div>
+
+          <div class="range-bar" role="group" aria-label="Chart range">
+            <button class="range-btn active" type="button" data-range="10">10</button>
+            <button class="range-btn" type="button" data-range="25">25</button>
+            <button class="range-btn" type="button" data-range="50">50</button>
+            <button class="range-btn" type="button" data-range="all">ALL</button>
+          </div>
+
+          <div class="stock-canvas-wrap">
+            <canvas id="stockCanvas" width="356" height="190"></canvas>
+            <div id="chartEmpty" class="chart-empty" hidden>
+              Play a game to start tracking your stock chart!
+            </div>
+          </div>
+
+          <div class="analytics-grid">
+            <div class="analytics-panel">
+              <div class="panel-title">DISTRIBUTION</div>
+              <div id="distBars" class="dist-bars"></div>
+            </div>
+            <div class="analytics-panel">
+              <div class="panel-title">TOP 5 RUNS</div>
+              <ol id="topRunsList" class="top-runs-list"></ol>
+            </div>
+          </div>
+
+          <div class="chart-footer">
+            <span id="hoverReadout" class="hover-readout">Hover or tap chart to inspect runs</span>
+            <button id="resetHistoryBtn" class="reset-btn" type="button">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="controls-hint">
+      Press <kbd>Space</kbd>, <kbd>↑</kbd>, or Click / Tap to flap
+    </p>
+  </main>
+
+  <script src="game.js?v=6"></script>
+</body>
+</html>
