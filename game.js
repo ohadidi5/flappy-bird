@@ -3111,6 +3111,9 @@
     }
     lastTime = 0;
     nextFrameAt = 0;
+    fpsFrames = 0;
+    fpsTimer = 0;
+    currentFps = targetFps;
     rafId = requestAnimationFrame(loop);
   }
 
