@@ -3109,45 +3109,65 @@
       clearTimeout(timerId);
       timerId = null;
     }
-    lastTime = 0;
-    nextFrameAt = 0;
+    const now = performance.now();
+    lastTime = now;
+    nextFrameAt = now;
     fpsFrames = 0;
     fpsTimer = 0;
     currentFps = targetFps;
-    rafId = requestAnimationFrame(loop);
+    scheduleNextFrame();
   }
 
-  function loop(timestamp) {
-    if (!lastTime) {
-      lastTime = timestamp;
-      nextFrameAt = timestamp;
+  function scheduleNextFrame() {
+    rafId = requestAnimationFrame((ts) => {
+      rafId = null;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      tickLoop(ts);
+    });
+    if (targetFps >= 60) {
+      const delay = Math.max(4, Math.round(1000 / targetFps));
+      timerId = setTimeout(() => {
+        timerId = null;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        tickLoop(performance.now());
+      }, delay);
     }
+  }
 
+  function tickLoop(timestamp) {
+    const rawDt = Math.max(0, (timestamp - lastTime) / 1000);
     if (targetFps < 60 && timestamp + 2 < nextFrameAt) {
-      rafId = requestAnimationFrame(loop);
+      scheduleNextFrame();
       return;
     }
 
-    const rawDt = (timestamp - lastTime) / 1000;
     // Snap near-60Hz VSync intervals to exact 1/60s so pipes never micro-stutter
     const dt =
       targetFps >= 60 && rawDt > 0.011 && rawDt < 0.023
         ? 1 / 60
-        : Math.min(0.05, rawDt);
+        : Math.min(0.05, rawDt || 1 / targetFps);
     lastTime = timestamp;
     nextFrameAt = timestamp + 1000 / targetFps;
 
-    fpsFrames += 1;
-    fpsTimer += rawDt;
-    if (fpsTimer >= 0.5) {
-      currentFps = Math.round(fpsFrames / fpsTimer);
-      fpsFrames = 0;
-      fpsTimer = 0;
+    if (rawDt > 0 && rawDt < 0.25) {
+      fpsFrames += 1;
+      fpsTimer += rawDt;
+      if (fpsTimer >= 0.5) {
+        currentFps = Math.round(fpsFrames / fpsTimer);
+        fpsFrames = 0;
+        fpsTimer = 0;
+      }
     }
 
     update(dt);
     render(dt);
-    rafId = requestAnimationFrame(loop);
+    scheduleNextFrame();
   }
 
   function getChartLayout() {
