@@ -175,7 +175,8 @@
     { id: "rain", icon: "🌧️", label: "Rain" },
   ];
   const AUTO_CYCLE = ["day", "sunset", "night", "sunrise"];
-  const CYCLE_POINTS_PER_PHASE = 5;
+  const SUN_STEP_POINTS = 5;
+  const CYCLE_POINTS_PER_PHASE = 20;
   let weatherMode = loadWeatherMode();
   const raindrops = Array.from({ length: 65 }, () => ({
     x: Math.random() * 1400,
@@ -2019,7 +2020,7 @@
     updateRain(dt);
     updateAmbient(dt);
     skyAnimTime += dt;
-    const skyTargetScore = Math.floor(score / CYCLE_POINTS_PER_PHASE) * CYCLE_POINTS_PER_PHASE;
+    const skyTargetScore = Math.floor(score / SUN_STEP_POINTS) * SUN_STEP_POINTS;
     skyCycleScore += (skyTargetScore - skyCycleScore) * Math.min(1, dt * 2.5);
 
     if (state === "PLAYING" && birdStyle.trail !== "none") {
@@ -3571,7 +3572,7 @@
 
     // Sky up to horizon
     if (horizonY > 0) {
-      const replayCycleScore = Math.floor(replayScore / CYCLE_POINTS_PER_PHASE) * CYCLE_POINTS_PER_PHASE;
+      const replayCycleScore = Math.floor(replayScore / SUN_STEP_POINTS) * SUN_STEP_POINTS;
       drawSkyLayer(replayCtx, rw, horizonY + 4, replayCycleScore, replayTime);
     }
 
@@ -3781,7 +3782,7 @@
       }
 
       // Sky
-      const replayCycleScore = Math.floor(replayScore / CYCLE_POINTS_PER_PHASE) * CYCLE_POINTS_PER_PHASE;
+      const replayCycleScore = Math.floor(replayScore / SUN_STEP_POINTS) * SUN_STEP_POINTS;
       drawSkyLayer(replayCtx, rw, playableH, replayCycleScore, replayTime);
 
       // Pipes at replayTime
