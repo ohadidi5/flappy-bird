@@ -2019,7 +2019,8 @@
     updateRain(dt);
     updateAmbient(dt);
     skyAnimTime += dt;
-    skyCycleScore += (score - skyCycleScore) * Math.min(1, dt * 2.5);
+    const skyTargetScore = Math.floor(score / CYCLE_POINTS_PER_PHASE) * CYCLE_POINTS_PER_PHASE;
+    skyCycleScore += (skyTargetScore - skyCycleScore) * Math.min(1, dt * 2.5);
 
     if (state === "PLAYING" && birdStyle.trail !== "none") {
       trailTimer += dt;
@@ -3570,7 +3571,8 @@
 
     // Sky up to horizon
     if (horizonY > 0) {
-      drawSkyLayer(replayCtx, rw, horizonY + 4, replayScore, replayTime);
+      const replayCycleScore = Math.floor(replayScore / CYCLE_POINTS_PER_PHASE) * CYCLE_POINTS_PER_PHASE;
+      drawSkyLayer(replayCtx, rw, horizonY + 4, replayCycleScore, replayTime);
     }
 
     // 3D Ground plane with perspective grass bands rushing toward camera
@@ -3779,7 +3781,8 @@
       }
 
       // Sky
-      drawSkyLayer(replayCtx, rw, playableH, replayScore, replayTime);
+      const replayCycleScore = Math.floor(replayScore / CYCLE_POINTS_PER_PHASE) * CYCLE_POINTS_PER_PHASE;
+      drawSkyLayer(replayCtx, rw, playableH, replayCycleScore, replayTime);
 
       // Pipes at replayTime
       for (const p of data.pipes || []) {
