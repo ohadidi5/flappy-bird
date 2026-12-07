@@ -145,6 +145,55 @@
         </div>
       </div>
 
+      <div id="chaosModal" class="chart-modal" hidden role="dialog" aria-modal="true" aria-labelledby="chaosModalTitle">
+        <div class="chart-card sound-card">
+          <div class="chart-header">
+            <div>
+              <div class="ticker-row">
+                <span id="chaosModalTitle" class="ticker-symbol">CUSTOM MODE</span>
+                <span class="ticker-sub">Unranked • No Stats</span>
+              </div>
+            </div>
+            <button id="closeChaosBtn" class="close-btn" type="button" aria-label="Close custom mode">✕</button>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">MODIFIERS</div>
+            <div class="chip-grid">
+              <button id="chaosMovingPipesBtn" class="chip-btn" type="button">🧱 Moving Pipes: OFF</button>
+              <button id="chaosWindBtn" class="chip-btn" type="button">💨 Headwind: OFF</button>
+            </div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">GAME SPEED</div>
+            <div class="chip-grid">
+              <button class="chip-btn" type="button" data-chaos-speed="0.8">0.8x</button>
+              <button class="chip-btn active" type="button" data-chaos-speed="1">1x (Normal)</button>
+              <button class="chip-btn" type="button" data-chaos-speed="1.2">1.2x (+20%)</button>
+              <button class="chip-btn" type="button" data-chaos-speed="1.5">1.5x (+50%)</button>
+              <button class="chip-btn" type="button" data-chaos-speed="2">2x</button>
+            </div>
+          </div>
+
+          <div class="shop-section">
+            <div class="sound-section-title">PIPE GAP</div>
+            <div class="chip-grid">
+              <button class="chip-btn" type="button" data-chaos-gap="0.8">Tight (-20%)</button>
+              <button class="chip-btn active" type="button" data-chaos-gap="1">1x (Normal)</button>
+              <button class="chip-btn" type="button" data-chaos-gap="1.25">Wide (+25%)</button>
+            </div>
+          </div>
+
+          <div class="shop-section" style="margin-top: 12px;">
+            <div class="chip-grid">
+              <button id="chaosPresetStormBtn" class="chip-btn" type="button">🌪️ All Storm (+20%)</button>
+              <button id="chaosResetBtn" class="chip-btn" type="button">↺ Reset (Ranked)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div id="soundModal" class="chart-modal" hidden role="dialog" aria-modal="true" aria-labelledby="soundModalTitle">
         <div class="chart-card sound-card">
           <div class="chart-header">
